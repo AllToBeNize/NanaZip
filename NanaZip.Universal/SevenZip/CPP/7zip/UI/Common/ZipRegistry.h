@@ -30,6 +30,8 @@ namespace NExtract
     bool OverwriteMode_Force;
     
     CBoolPair SplitDest;
+    CBoolPair SmartDest;
+    CBoolPair RememberPassword;
     CBoolPair ElimDup;
     // CBoolPair AltStreams;
     CBoolPair NtSecurity;

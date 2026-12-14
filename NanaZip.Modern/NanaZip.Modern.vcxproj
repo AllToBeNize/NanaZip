@@ -472,6 +472,14 @@
     <PRIResource Include="Strings\zh-Hant\ProgressPage.resw" />
   </ItemGroup>
   <Import Sdk="Mile.Project.Configurations" Project="Mile.Project.Cpp.targets" />
+  <!-- Generated XAML sources also need the GetCurrentTime workaround in pch.h. -->
+  <Target Name="IncludeXamlPlatformHeader" BeforeTargets="CompileXamlGeneratedFiles">
+    <ItemGroup>
+      <ClCompile Condition="'%(ClCompile.CompilerIteration)' == 'XamlGenerated'">
+        <ForcedIncludeFiles>$(ProjectDir)pch.h;%(ClCompile.ForcedIncludeFiles)</ForcedIncludeFiles>
+      </ClCompile>
+    </ItemGroup>
+  </Target>
   <!--
   XamlAddCppWinRTMergedWinmd
 

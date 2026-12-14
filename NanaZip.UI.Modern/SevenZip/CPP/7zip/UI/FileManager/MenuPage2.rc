@@ -6,7 +6,10 @@
 
 CAPTION "Integration"
 BEGIN
-  PUSHBUTTON  "Open Windows Settings app to associate files with NanaZip", IDB_SYSTEM_ASSOCIATE, m, m, xc, bys
+  // **************** NanaZip Modification Start ****************
+  PUSHBUTTON  "File associations and default apps...", IDB_SYSTEM_ASSOCIATE, m, m, xc - 80, bys
+  PUSHBUTTON  "Check for updates...", IDB_SYSTEM_UPDATES, m + xc - 76, m, 76, bys
+  // **************** NanaZip Modification End ****************
 
   CONTROL   "Eliminate duplication of root folder", IDX_EXTRACT_ELIM_DUP, MY_CHECKBOX, m, m + 24, xc, 10
 

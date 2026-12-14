@@ -40,12 +40,26 @@ namespace winrt::NanaZip::Modern::implementation
         this->AdditionalInformationTextBlock().Text(
             this->m_AdditionalInformation);
         this->PathTextBox().Text(this->m_InitialPath);
-        this->ExtractAllButton().Visibility(winrt::Visibility::Visible);
+        this->ExtractAllButton().Visibility(this->m_ShowExtractAll ?
+            winrt::Visibility::Visible : winrt::Visibility::Collapsed);
+        if (this->m_ShowExtractAll)
+        {
+            auto Text = [](UINT32 id)
+            {
+                return winrt::hstring(::K7ModernGetLegacyStringResource(id));
+            };
+            this->TitleTextBlock().Text(Text(3438));
+            this->SubtitleTextBlock().Text(Text(3401));
+            this->OkButton().Content(winrt::box_value(Text(7201)));
+            this->BrowseButton().Content(winrt::box_value(Text(3403)));
+        }
     }
+
 
     LPCWSTR CopyLocationPage::GetPath()
     {
-        return this->PathTextBox().Text().c_str();
+        this->m_FinalPath = this->PathTextBox().Text().c_str();
+        return this->m_FinalPath.c_str();
     }
 
     void CopyLocationPage::ExtractAllButtonClick(

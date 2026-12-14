@@ -104,6 +104,8 @@ static LPCTSTR const kOverwriteMode = TEXT("OverwriteMode");
 static LPCTSTR const kShowPassword = TEXT("ShowPassword");
 static LPCTSTR const kPathHistory = TEXT("PathHistory");
 static LPCTSTR const kSplitDest = TEXT("SplitDest");
+static LPCTSTR const kSmartDest = TEXT("SmartDest");
+static LPCTSTR const kRememberPassword = TEXT("RememberPassword");
 static LPCTSTR const kElimDup = TEXT("ElimDup");
 // static LPCTSTR const kAltStreams = TEXT("AltStreams");
 static LPCTSTR const kNtSecur = TEXT("Security");
@@ -124,6 +126,8 @@ void CInfo::Save() const
     key.SetValue(kOverwriteMode, (UInt32)OverwriteMode);
 
   Key_Set_BoolPair(key, kSplitDest, SplitDest);
+  Key_Set_BoolPair(key, kSmartDest, SmartDest);
+  Key_Set_BoolPair(key, kRememberPassword, RememberPassword);
   Key_Set_BoolPair(key, kElimDup, ElimDup);
   // Key_Set_BoolPair(key, kAltStreams, AltStreams);
   Key_Set_BoolPair(key, kNtSecur, NtSecurity);
@@ -182,6 +186,8 @@ void CInfo::Load()
   }
 
   Key_Get_BoolPair_true(key, kSplitDest, SplitDest);
+  Key_Get_BoolPair(key, kSmartDest, SmartDest);
+  Key_Get_BoolPair(key, kRememberPassword, RememberPassword);
 
   Key_Get_BoolPair(key, kElimDup, ElimDup);
   // Key_Get_BoolPair(key, kAltStreams, AltStreams);

@@ -21,6 +21,12 @@
       <RuntimeLibrary Condition="'$(UseDebugLibraries)' != 'true'">MultiThreaded</RuntimeLibrary>
     </ClCompile>
   </ItemDefinitionGroup>
+  <!-- Store just the symbol file name in distributed binaries. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)' == 'Release' And '$(MileProjectType)' != 'StaticLibrary'">
+    <Link>
+      <AdditionalOptions>%(AdditionalOptions) /PDBALTPATH:%25_PDB%25</AdditionalOptions>
+    </Link>
+  </ItemDefinitionGroup>
   <ItemGroup Condition="'$(NanaZipBuildWithSanitizers)' == 'true'">
     <ReferenceCopyLocalPaths Condition="'$(Platform)'=='ARM64'" Include="$(VCToolsInstallDir)bin\HostArm64\arm64\clang_rt.asan_dynamic-aarch64.dll" />
     <ReferenceCopyLocalPaths Condition="'$(Platform)'=='ARM64'" Include="$(VCToolsInstallDir)bin\HostArm64\arm64\clang_rt.asan_dynamic-aarch64.pdb" />

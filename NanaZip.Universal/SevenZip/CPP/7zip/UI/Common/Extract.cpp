@@ -38,6 +38,82 @@ static void SetErrorMessage(const char *message,
 }
 
 
+// A directory entry is optional: "photos/a.jpg" also implies the root "photos".
+HRESULT GetSingleRootFolder(const CArc &arc, UString &folder, IOpenCallbackUI *probe)
+{
+  folder.Empty();
+  UInt32 count;
+  RINOK(arc.Archive->GetNumberOfItems(&count))
+  CReadArcItem item;
+  for (UInt32 i = 0; i < count; ++i)
+  {
+    if (probe && (i & 255) == 0)
+    {
+      RINOK(probe->Open_CheckBreak())
+    }
+    RINOK(arc.GetItem(i, item))
+    if (item.PathParts.IsEmpty() || (item.PathParts.Size() == 1 && !item.MainIsDir))
+    {
+      folder.Empty();
+      return S_OK;
+    }
+    const UString &name = item.PathParts[0];
+    if (name.IsEmpty() || name == L"." || name == L".." ||
+        (i && !folder.IsEqualTo_NoCase(name)))
+    {
+      folder.Empty();
+      return S_OK;
+    }
+    if (!i)
+      folder = name;
+  }
+  return S_OK;
+}
+
+HRESULT ResolveSmartFolder(UString &path, const UString &folder, bool create)
+{
+  UString parent, name;
+  SplitPathToParts_Smart(path, parent, name);
+  if (!name.IsEmpty() && IsPathSepar(name.Back()))
+    name.DeleteBack();
+  const UString safeName = Get_Correct_FsFile_Name(folder);
+  // An explicitly chosen destination that already has the requested name
+  // stays the destination. Only generate siblings for automatically added folders.
+  if (name.IsEqualTo_NoCase(safeName))
+    return S_OK;
+  if (create && !CreateComplexDir(us2fs(path)))
+    return GetLastError_noZero_HRESULT();
+  const UString base = path + safeName;
+  for (UInt32 index = 1; index != 0; ++index)
+  {
+    path = base;
+    if (index > 1)
+    {
+      path += " (";
+      path.Add_UInt32(index);
+      path += L')';
+    }
+    const FString candidate = us2fs(path);
+    if (!create)
+    {
+      if (NFind::DoesFileOrDirExist(candidate))
+        continue;
+    }
+    else if (!CreateDir(candidate))
+    {
+      // CreateDir is exclusive. A competing extraction can take the previewed
+      // name before OK is pressed, so retry only on an actual name collision.
+      const DWORD error = ::GetLastError();
+      if (error == ERROR_ALREADY_EXISTS || error == ERROR_FILE_EXISTS)
+        continue;
+      return error ? HRESULT_FROM_WIN32(error) : E_FAIL;
+    }
+    NName::NormalizeDirPathPrefix(path);
+    return S_OK;
+  }
+  return E_FAIL;
+}
+
 static HRESULT DecompressArchive(
     CCodecs *codecs,
     const CArchiveLink &arcLink,
@@ -94,6 +170,15 @@ static HRESULT DecompressArchive(
       // **************** NanaZip Modification End ****************
   }
 
+  const bool smartFolder = options.GroupLooseFiles && options.SmartExtract.Val &&
+      !options.StdInMode && !options.StdOutMode && !options.TestMode &&
+      options.PathMode != NExtract::NPathMode::kAbsPaths;
+  UString root;
+  if (smartFolder && options.PathMode != NExtract::NPathMode::kNoPaths)
+  {
+    RINOK(GetSingleRootFolder(arc, root, nullptr))
+  }
+
   bool elimIsPossible = false;
   UString elimPrefix; // only pure name without dir delimiter
   // **************** NanaZip Modification Start ****************
@@ -101,7 +186,13 @@ static HRESULT DecompressArchive(
   FString outDirReduced = ecs->OutDir;
   // **************** NanaZip Modification End ****************
   
-  if (options.ElimDup.Val && options.PathMode != NExtract::NPathMode::kAbsPaths)
+  if (smartFolder)
+  {
+    // Strip the original archive root even if the output directory is numbered.
+    elimPrefix = root;
+    elimIsPossible = !root.IsEmpty();
+  }
+  else if (options.ElimDup.Val && options.PathMode != NExtract::NPathMode::kAbsPaths)
   {
     UString dirPrefix;
     // **************** NanaZip Modification Start ****************
@@ -199,7 +290,7 @@ static HRESULT DecompressArchive(
     }
     
     // **************** NanaZip Modification Start ****************
-    if (options.SmartExtract.Val)
+    if (options.SmartExtract.Val && !options.GroupLooseFiles)
     {
       std::set<std::wstring> firstLevelSet;
       for (UInt32 i = 0; i < numItems; i++)
@@ -233,6 +324,17 @@ static HRESULT DecompressArchive(
     }
   }
 
+  if (smartFolder)
+  {
+    UString path = fs2us(ecs->OutDir);
+    const HRESULT res = ResolveSmartFolder(path, root.IsEmpty() ? replaceName : root, true);
+    if (res != S_OK)
+    {
+      SetErrorMessage("Cannot create output directory", us2fs(path), res, errorMessage);
+      return res;
+    }
+    ecs->OutDir = us2fs(path);
+  }
   if (elimIsPossible)
   {
     removePathParts.Add(elimPrefix);

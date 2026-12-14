@@ -196,6 +196,7 @@ enum MyMessages
   kShiftSelectMessage = WM_USER + 1,
   kReLoadMessage,
   kSetFocusToListView,
+  kNavigateFolderTree,
   kOpenItemChanged,
   kRefresh_StatusBar
   #ifdef UNDER_CE
@@ -377,6 +378,23 @@ public:
 private:
 
   void ChangeWindowSize(int xSize, int ySize);
+  void FitNameColumn();
+
+  HWND _folderTree = nullptr;
+  RECT _treeDivider = {};
+  int _treeWidthDip = 0;
+  int _treeDragOffset = -1;
+  UINT _treeDpi = 0;
+  void LayoutFolderPanes(int width, int top, int height);
+  UStringVector _treePaths;
+  UString _treeCurrent;
+  bool _treeIsArchive = false;
+  HTREEITEM AddTreeFolder(HTREEITEM parent, const UString &path, const UString &name, bool hasChildren);
+  UString TreePath(HTREEITEM item) const;
+  CMyComPtr<IFolderFolder> ResolveTreeFolder(const UString &path) const;
+  void LoadTreeChildren(HTREEITEM item);
+  void RefreshFolderTree();
+  void NavigateFolderTree();
 
   HRESULT InitColumns();
   void DeleteColumn(unsigned index);
@@ -895,9 +913,9 @@ public:
   // **************** NanaZip Modification End ****************
 
   void GetFilePaths(const CRecordVector<UInt32> &indices, UStringVector &paths, bool allowFolders = false);
-  void ExtractArchives();
+  void ExtractArchives(bool selectedOnly = false);
   // **************** NanaZip Modification Start ****************
-  void CopyFromArchive();
+  void CopyFromArchive(bool selectedOnly);
   void ExtractFromArchive(const UString &archivePath);
   // **************** NanaZip Modification End ****************
   void TestArchives();

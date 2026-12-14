@@ -270,13 +270,9 @@ namespace
             Add = 1070,
             Extract = 1071,
             Test = 1072,
-            Copy = 546,
-            Move = 547,
+            ExtractSelected = 1073,
             Delete = 548,
-            Info = 551,
-            Options = 900,
-            Benchmark = 901,
-            About = 961
+            Sponsor = 0xE001
         };
     }
 
@@ -307,59 +303,26 @@ namespace winrt::NanaZip::Modern::implementation
     {
         MainWindowToolBarPageT::InitializeComponent();
 
-        winrt::AppBarButton ToolBarButtons[10] =
+        auto SetLabel = [](winrt::AppBarButton const& Button, UINT32 StringId)
         {
-            this->AddButton(),
-            this->ExtractButton(),
-            this->TestButton(),
-            this->CopyButton(),
-            this->MoveButton(),
-            this->DeleteButton(),
-            this->InfoButton(),
-            this->OptionsButton(),
-            this->BenchmarkButton(),
-            this->AboutButton()
+            winrt::hstring Text(::K7ModernGetLegacyStringResource(StringId));
+            Button.Label(Text);
+            winrt::AutomationProperties::SetName(Button, Text);
+            winrt::ToolTipService::SetToolTip(Button, winrt::box_value(Text));
         };
-
-        const UINT32 ToolBarLegacyStringResources[10] =
-        {
-            7200, // Add
-            7201, // Extract
-            7202, // Test
-            7203, // Copy
-            7204, // Move
-            7205, // Delete
-            7206, // Info
-            900, // Options
-            901, // Benchmark
-            961 // About
-        };
-
-        const std::size_t ToolBarButtonCount =
-            sizeof(ToolBarButtons) / sizeof(*ToolBarButtons);
-
-        for (size_t i = 0; i < ToolBarButtonCount; ++i)
-        {
-            winrt::hstring Resource = winrt::hstring(::K7ModernGetLegacyStringResource(
-                ToolBarLegacyStringResources[i]));
-            winrt::AutomationProperties::SetName(
-                ToolBarButtons[i],
-                Resource);
-            winrt::ToolTipService::SetToolTip(
-                ToolBarButtons[i],
-                winrt::box_value(Resource));
-        }
+        SetLabel(this->ExtractButton(), 3450);
+        SetLabel(this->ExtractSelectedButton(), 3451);
+        SetLabel(this->AddButton(), 7200);
+        SetLabel(this->TestButton(), 7202);
+        SetLabel(this->DeleteButton(), 7205);
+        this->MenuButton().Label(winrt::AutomationProperties::GetName(this->MenuButton()));
 
         this->m_DispatcherQueue =
             winrt::DispatcherQueue::GetForCurrentThread();
 
-        std::wstring sponsorButtonLabel = L"[";
-        sponsorButtonLabel += Mile::WinRT::GetLocalizedString(
+        this->m_SponsorLabel = Mile::WinRT::GetLocalizedString(
             L"NanaZip.Modern/MainWindowToolBarPage/SponsorButton/AcquireText",
             L"Sponsor NanaZip");
-        sponsorButtonLabel += L"]";
-
-        this->SponsorButton().Content(winrt::box_value(sponsorButtonLabel));
     }
 
     void MainWindowToolBarPage::PageLoaded(
@@ -392,14 +355,14 @@ namespace winrt::NanaZip::Modern::implementation
         winrt::IInspectable const& sender,
         winrt::RoutedEventArgs const& e)
     {
-        UNREFERENCED_PARAMETER(sender);
         UNREFERENCED_PARAMETER(e);
 
         ::PostMessageW(
             this->m_WindowHandle,
             WM_COMMAND,
             MAKEWPARAM(
-                ToolBarCommandID::Extract,
+                sender == this->ExtractSelectedButton() ?
+                    ToolBarCommandID::ExtractSelected : ToolBarCommandID::Extract,
                 BN_CLICKED),
             0);
     }
@@ -420,38 +383,6 @@ namespace winrt::NanaZip::Modern::implementation
             0);
     }
 
-    void MainWindowToolBarPage::CopyButtonClick(
-        winrt::IInspectable const& sender,
-        winrt::RoutedEventArgs const& e)
-    {
-        UNREFERENCED_PARAMETER(sender);
-        UNREFERENCED_PARAMETER(e);
-
-        ::PostMessageW(
-            this->m_WindowHandle,
-            WM_COMMAND,
-            MAKEWPARAM(
-                ToolBarCommandID::Copy,
-                BN_CLICKED),
-            0);
-    }
-
-    void MainWindowToolBarPage::MoveButtonClick(
-        winrt::IInspectable const& sender,
-        winrt::RoutedEventArgs const& e)
-    {
-        UNREFERENCED_PARAMETER(sender);
-        UNREFERENCED_PARAMETER(e);
-
-        ::PostMessageW(
-            this->m_WindowHandle,
-            WM_COMMAND,
-            MAKEWPARAM(
-                ToolBarCommandID::Move,
-                BN_CLICKED),
-            0);
-    }
-
     void MainWindowToolBarPage::DeleteButtonClick(
         winrt::IInspectable const& sender,
         winrt::RoutedEventArgs const& e)
@@ -464,70 +395,6 @@ namespace winrt::NanaZip::Modern::implementation
             WM_COMMAND,
             MAKEWPARAM(
                 ToolBarCommandID::Delete,
-                BN_CLICKED),
-            0);
-    }
-
-    void MainWindowToolBarPage::InfoButtonClick(
-        winrt::IInspectable const& sender,
-        winrt::RoutedEventArgs const& e)
-    {
-        UNREFERENCED_PARAMETER(sender);
-        UNREFERENCED_PARAMETER(e);
-
-        ::PostMessageW(
-            this->m_WindowHandle,
-            WM_COMMAND,
-            MAKEWPARAM(
-                ToolBarCommandID::Info,
-                BN_CLICKED),
-            0);
-    }
-
-    void MainWindowToolBarPage::OptionsButtonClick(
-        winrt::IInspectable const& sender,
-        winrt::RoutedEventArgs const& e)
-    {
-        UNREFERENCED_PARAMETER(sender);
-        UNREFERENCED_PARAMETER(e);
-
-        ::PostMessageW(
-            this->m_WindowHandle,
-            WM_COMMAND,
-            MAKEWPARAM(
-                ToolBarCommandID::Options,
-                BN_CLICKED),
-            0);
-    }
-
-    void MainWindowToolBarPage::BenchmarkButtonClick(
-        winrt::IInspectable const& sender,
-        winrt::RoutedEventArgs const& e)
-    {
-        UNREFERENCED_PARAMETER(sender);
-        UNREFERENCED_PARAMETER(e);
-
-        ::PostMessageW(
-            this->m_WindowHandle,
-            WM_COMMAND,
-            MAKEWPARAM(
-                ToolBarCommandID::Benchmark,
-                BN_CLICKED),
-            0);
-    }
-
-    void MainWindowToolBarPage::AboutButtonClick(
-        winrt::IInspectable const& sender,
-        winrt::RoutedEventArgs const& e)
-    {
-        UNREFERENCED_PARAMETER(sender);
-        UNREFERENCED_PARAMETER(e);
-
-        ::PostMessageW(
-            this->m_WindowHandle,
-            WM_COMMAND,
-            MAKEWPARAM(
-                ToolBarCommandID::About,
                 BN_CLICKED),
             0);
     }
@@ -592,6 +459,8 @@ namespace winrt::NanaZip::Modern::implementation
                 MenuIndex::Bookmarks)),
             MenuIndex::Bookmarks);
 
+        const BOOL AddedSponsor = ::AppendMenuW(this->m_MoreMenu, MF_STRING,
+            ToolBarCommandID::Sponsor, this->m_SponsorLabel.c_str());
         WPARAM Command = ::TrackPopupMenuEx(
             this->m_MoreMenu,
             TPM_LEFTALIGN | TPM_NONOTIFY | TPM_RETURNCMD,
@@ -599,19 +468,22 @@ namespace winrt::NanaZip::Modern::implementation
             MenuPosition.y,
             this->m_WindowHandle,
             nullptr);
-        if (Command)
+        if (AddedSponsor)
+        {
+            ::RemoveMenu(this->m_MoreMenu, ToolBarCommandID::Sponsor, MF_BYCOMMAND);
+        }
+        if (Command == ToolBarCommandID::Sponsor)
+        {
+            this->SponsorButtonClick();
+        }
+        else if (Command)
         {
             ::PostMessageW(this->m_WindowHandle, WM_COMMAND, Command, 0);
         }
     }
 
-    void MainWindowToolBarPage::SponsorButtonClick(
-        winrt::IInspectable const& sender,
-        winrt::RoutedEventArgs const& e)
+    void MainWindowToolBarPage::SponsorButtonClick()
     {
-        UNREFERENCED_PARAMETER(sender);
-        UNREFERENCED_PARAMETER(e);
-
         winrt::handle(Mile::CreateThread([=]()
         {
             if (Mile::WinRT::IsPackagedMode())
@@ -701,10 +573,8 @@ namespace winrt::NanaZip::Modern::implementation
                 std::wstring ResourcePath = L"NanaZip.Modern/";
                 ResourcePath += L"MainWindowToolBarPage/SponsorButton/";
                 ResourcePath += Sponsored ? L"SponsoredText" : L"AcquireText";
-                winrt::hstring ResourceContent =
+                this->m_SponsorLabel =
                     Mile::WinRT::GetLocalizedString(ResourcePath.c_str());
-                this->SponsorButton().Content(
-                    winrt::box_value(ResourceContent));
             });
         }));
     }

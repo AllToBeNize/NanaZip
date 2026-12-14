@@ -3,6 +3,8 @@
 #include "StdAfx.h"
 
 #include <WindowsX.h>
+#include <uxtheme.h>
+#pragma comment(lib, "uxtheme.lib")
 // #include <stdio.h>
 
 #include "../../../Common/IntToString.h"
@@ -133,7 +135,7 @@ HRESULT CPanel::Create(HWND mainWindow, HWND parentWindow, UINT id,
   if (needOpenArc && !openRes.ArchiveIsOpened)
     return S_OK;
 
-  if (!CreateEx(0, kClassName, 0, WS_CHILD | WS_VISIBLE,
+  if (!CreateEx(0, kClassName, 0, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
       0, 0, _xSize, 260,
       parentWindow, (HMENU)(UINT_PTR)id, g_hInstance))
     return E_FAIL;
@@ -149,6 +151,59 @@ LRESULT CPanel::OnMessage(UINT message, WPARAM wParam, LPARAM lParam)
   // g_NumMessages++;
   switch (message)
   {
+    case WM_SETCURSOR:
+      if ((HWND)wParam == (HWND)*this && LOWORD(lParam) == HTCLIENT)
+      {
+        POINT pt;
+        ::GetCursorPos(&pt);
+        ::ScreenToClient(*this, &pt);
+        if (::PtInRect(&_treeDivider, pt))
+        {
+          ::SetCursor(::LoadCursor(nullptr, IDC_SIZEWE));
+          return TRUE;
+        }
+      }
+      break;
+    case WM_LBUTTONDOWN:
+    {
+      const POINT pt = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+      if (!::PtInRect(&_treeDivider, pt))
+        break;
+      ::SetCapture(*this);
+      if (::GetCapture() == (HWND)*this)
+        _treeDragOffset = pt.x - _treeDivider.left;
+      return 0;
+    }
+    case WM_MOUSEMOVE:
+      if (_treeDragOffset >= 0)
+      {
+        RECT rc;
+        GetClientRect(&rc);
+        const int x = GET_X_LPARAM(lParam) - _treeDragOffset;
+        _treeWidthDip = MyMax(1, MulDiv(x, USER_DEFAULT_SCREEN_DPI, _treeDpi));
+        LayoutFolderPanes(rc.right, _treeDivider.top, RECT_SIZE_Y(_treeDivider));
+        _treeWidthDip = MulDiv(_treeDivider.left, USER_DEFAULT_SCREEN_DPI, _treeDpi);
+        return 0;
+      }
+      break;
+    case WM_LBUTTONUP:
+    case WM_CANCELMODE:
+    case WM_CAPTURECHANGED:
+      if (_treeDragOffset >= 0)
+      {
+        _treeDragOffset = -1;
+        if (::GetCapture() == (HWND)*this)
+          ::ReleaseCapture();
+        return 0;
+      }
+      break;
+    case WM_ERASEBKGND:
+      if (!::IsRectEmpty(&_treeDivider))
+      {
+        ::FillRect((HDC)wParam, &_treeDivider, ::GetSysColorBrush(COLOR_3DFACE));
+        return TRUE;
+      }
+      break;
     case kShiftSelectMessage:
       OnShiftSelectMessage();
       return 0;
@@ -157,6 +212,9 @@ LRESULT CPanel::OnMessage(UINT message, WPARAM wParam, LPARAM lParam)
       return 0;
     case kSetFocusToListView:
       _listView.SetFocus();
+      return 0;
+    case kNavigateFolderTree:
+      NavigateFolderTree();
       return 0;
     case kOpenItemChanged:
       return OnOpenItemChanged(lParam);
@@ -420,8 +478,22 @@ bool CPanel::OnCreate(CREATESTRUCT * /* createStruct */)
   INITCOMMONCONTROLSEX icex;
 
   icex.dwSize = sizeof(INITCOMMONCONTROLSEX);
-  icex.dwICC  = ICC_BAR_CLASSES;
+  icex.dwICC  = ICC_BAR_CLASSES | ICC_TREEVIEW_CLASSES;
   InitCommonControlsEx(&icex);
+
+  _folderTree = ::CreateWindowExW(0, WC_TREEVIEWW, nullptr,
+      WS_CHILD | WS_TABSTOP | WS_CLIPSIBLINGS | TVS_HASBUTTONS | TVS_LINESATROOT |
+      TVS_SHOWSELALWAYS | TVS_FULLROWSELECT | TVS_NOHSCROLL | TVS_DISABLEDRAGDROP,
+      0, 0, 0, 0, *this, (HMENU)(UINT_PTR)(_baseID + 2), g_hInstance, nullptr);
+  if (_folderTree)
+  {
+    ::SetWindowTheme(_folderTree, L"Explorer", nullptr);
+    TreeView_SetBkColor(_folderTree, ListView_GetBkColor((HWND)_listView));
+    TreeView_SetTextColor(_folderTree, ListView_GetTextColor((HWND)_listView));
+    TreeView_SetImageList(_folderTree, GetSysImageList(true), TVSIL_NORMAL);
+    TreeView_SetExtendedStyle(_folderTree, TVS_EX_DOUBLEBUFFER, TVS_EX_DOUBLEBUFFER);
+    ::SendMessageW(_folderTree, WM_SETFONT, ::SendMessageW(_listView, WM_GETFONT, 0, 0), FALSE);
+  }
 
   TBBUTTON tbb [ ] =
   {
@@ -703,6 +775,234 @@ void CPanel::OnDestroy()
   CWindow2::OnDestroy();
 }
 
+HTREEITEM CPanel::AddTreeFolder(HTREEITEM parent, const UString &path,
+    const UString &name, bool hasChildren)
+{
+  TVINSERTSTRUCTW entry = {};
+  entry.hParent = parent;
+  entry.hInsertAfter = TVI_LAST;
+  entry.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_CHILDREN | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
+  entry.item.pszText = const_cast<wchar_t *>(name.Ptr());
+  entry.item.lParam = _treePaths.Size();
+  entry.item.cChildren = hasChildren ? 1 : 0;
+  entry.item.iImage = entry.item.iSelectedImage = _extToIconMap.GetIconIndex(
+      !parent && _treeIsArchive ? FILE_ATTRIBUTE_NORMAL : FILE_ATTRIBUTE_DIRECTORY, name);
+  HTREEITEM item = TreeView_InsertItem(_folderTree, &entry);
+  if (item)
+    _treePaths.Add(path);
+  return item;
+}
+
+UString CPanel::TreePath(HTREEITEM item) const
+{
+  TVITEMW info = {};
+  info.hItem = item;
+  info.mask = TVIF_PARAM;
+  if (item && TreeView_GetItem(_folderTree, &info) &&
+      (UINT_PTR)info.lParam < _treePaths.Size())
+    return _treePaths[(unsigned)info.lParam];
+  return UString();
+}
+
+// Resolve against the active folder, never reopen an archive by its display path.
+// Only strings survive a refresh, so closing a nested archive can unload its DLL.
+CMyComPtr<IFolderFolder> CPanel::ResolveTreeFolder(const UString &path) const
+{
+  if (!_folder || _treePaths.IsEmpty() || !path.IsPrefixedBy(_treePaths[0]))
+    return nullptr;
+  CMyComPtr<IFolderFolder> folder = _folder;
+  UString base = _currentFolderPrefix;
+  while (!path.IsPrefixedBy(base))
+  {
+    if (base.Len() <= _treePaths[0].Len())
+      return nullptr;
+    base.DeleteBack();
+    base.DeleteFrom(base.ReverseFind_PathSepar() + 1);
+    CMyComPtr<IFolderFolder> parent;
+    if (folder->BindToParentFolder(&parent) != S_OK || !parent)
+      return nullptr;
+    folder = parent;
+  }
+  for (unsigned pos = base.Len(); pos < path.Len();)
+  {
+    UString name = path.Ptr(pos);
+    const int end = name.Find(WCHAR_PATH_SEPARATOR);
+    if (end <= 0)
+      return nullptr;
+    name.DeleteFrom(end);
+    CMyComPtr<IFolderFolder> child;
+    if (folder->BindToFolder(name.Ptr(), &child) != S_OK || !child)
+      return nullptr;
+    folder = child;
+    pos += end + 1;
+  }
+  return folder;
+}
+
+void CPanel::LoadTreeChildren(HTREEITEM item)
+{
+  if (!item || TreeView_GetChild(_folderTree, item))
+    return;
+  const UString path = TreePath(item);
+  CMyComPtr<IFolderFolder> folder = ResolveTreeFolder(path);
+  if (!folder || (folder != _folder && folder->LoadItems() != S_OK))
+    return;
+
+  UInt32 count = 0;
+  if (folder->GetNumberOfItems(&count) != S_OK)
+    return;
+  for (UInt32 i = 0; i < count; ++i)
+  {
+    NCOM::CPropVariant isDir, label;
+    if (folder->GetProperty(i, kpidIsDir, &isDir) != S_OK ||
+        isDir.vt != VT_BOOL || !isDir.boolVal ||
+        folder->GetProperty(i, kpidName, &label) != S_OK || label.vt != VT_BSTR || !label.bstrVal)
+      continue;
+    const UString name(label.bstrVal);
+    if (name.IsEmpty() || name == L"." || name == L".." || name.Find(L'\\') >= 0 || name.Find(L'/') >= 0)
+      continue;
+    UString subPath = path + name;
+    subPath.Add_PathSepar();
+    NCOM::CPropVariant dirs;
+    const bool leaf = _treeIsArchive && folder->GetProperty(i, kpidNumSubDirs, &dirs) == S_OK &&
+        ((dirs.vt == VT_UI4 && !dirs.ulVal) || (dirs.vt == VT_UI8 && !dirs.uhVal.QuadPart));
+    AddTreeFolder(item, subPath, name, !leaf);
+  }
+  if (TreeView_GetChild(_folderTree, item))
+    TreeView_SortChildren(_folderTree, item, FALSE);
+  else
+  {
+    TVITEMW info = {};
+    info.mask = TVIF_CHILDREN;
+    info.hItem = item;
+    TreeView_SetItem(_folderTree, &info);
+  }
+}
+
+void CPanel::RefreshFolderTree()
+{
+  if (!_folderTree)
+    return;
+  const bool archive = !_parentFolders.IsEmpty();
+  UString root;
+  if (!_flatMode && !_currentFolderPrefix.IsEmpty() && (archive || IsFSFolder()))
+  {
+    root = _currentFolderPrefix;
+    if (archive)
+    {
+      const UString inside = GetFolderPath(_folder);
+      if (inside.Len() <= root.Len())
+        root.DeleteFrom(root.Len() - inside.Len());
+    }
+    else if (!_treeIsArchive && !_treePaths.IsEmpty() && root.IsPrefixedBy(_treePaths[0]))
+      root = _treePaths[0];
+  }
+
+  const bool wasEmpty = _treePaths.IsEmpty();
+  if (wasEmpty || root != _treePaths[0] || archive != _treeIsArchive ||
+      _treeCurrent == _currentFolderPrefix)
+  {
+    TreeView_DeleteAllItems(_folderTree);
+    _treePaths.Clear();
+    _treeIsArchive = archive;
+    if (!root.IsEmpty())
+    {
+      UString name = root;
+      name.DeleteBack();
+      name.DeleteFrontal(name.ReverseFind_PathSepar() + 1);
+      AddTreeFolder(nullptr, root, name, true);
+    }
+  }
+  _treeCurrent = _currentFolderPrefix;
+  if (wasEmpty != _treePaths.IsEmpty())
+  {
+    RECT rc;
+    GetClientRect(&rc);
+    ChangeWindowSize(RECT_SIZE_X(rc), RECT_SIZE_Y(rc));
+  }
+
+  HTREEITEM item = TreeView_GetRoot(_folderTree);
+  while (item)
+  {
+    LoadTreeChildren(item);
+    TreeView_Expand(_folderTree, item, TVE_EXPAND);
+    if (TreePath(item) == _treeCurrent)
+    {
+      TreeView_SelectItem(_folderTree, item);
+      TreeView_EnsureVisible(_folderTree, item);
+      break;
+    }
+    item = TreeView_GetChild(_folderTree, item);
+    while (item && !_treeCurrent.IsPrefixedBy(TreePath(item)))
+      item = TreeView_GetNextSibling(_folderTree, item);
+  }
+}
+
+void CPanel::NavigateFolderTree()
+{
+  const UString path = TreePath(TreeView_GetSelection(_folderTree));
+  if (path.IsEmpty() || path == _currentFolderPrefix)
+    return;
+  CDisableTimerProcessing disableTimer(*this);
+  CMyComPtr<IFolderFolder> folder = ResolveTreeFolder(path);
+  if (folder)
+    SetNewFolder(folder);
+  RefreshListCtrl();
+}
+
+void CPanel::LayoutFolderPanes(int width, int top, int height)
+{
+  const UINT dpi = ::GetDpiForWindow(*this);
+  auto scale = [dpi](int value) { return MulDiv(value, dpi, USER_DEFAULT_SCREEN_DPI); };
+  const bool visible = _folderTree && !_treePaths.IsEmpty() && width >= scale(520);
+  const int gap = visible ? scale(6) : 0;
+  const int preferred = _treeWidthDip ? scale(_treeWidthDip) : MyMin(width / 4, scale(244));
+  const int treeWidth = visible ? MyMax(scale(110), MyMin(preferred, width - gap - scale(300))) : 0;
+  const int left = treeWidth + gap;
+  if (_treeDragOffset >= 0 && visible && treeWidth == _treeDivider.left &&
+      top == _treeDivider.top && top + height == _treeDivider.bottom)
+  {
+    RECT rc;
+    GetClientRect(&rc);
+    RECT listRect;
+    _listView.GetWindowRect(&listRect);
+    if (RECT_SIZE_X(listRect) == rc.right - left)
+      return;
+  }
+  if (!visible && _treeDragOffset >= 0)
+  {
+    _treeDragOffset = -1;
+    if (::GetCapture() == (HWND)*this)
+      ::ReleaseCapture();
+  }
+  if (_folderTree && dpi != _treeDpi)
+  {
+    _treeDpi = dpi;
+    TreeView_SetItemHeight(_folderTree, scale(28));
+    TreeView_SetIndent(_folderTree, scale(18));
+  }
+  ::SetRect(&_treeDivider, treeWidth, top, left, top + height);
+
+  // Commit both panes together. Never copy pixels from the old list/header position.
+  const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS | SWP_NOREDRAW;
+  const UINT treeFlags = flags | (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
+  HDWP batch = ::BeginDeferWindowPos(2);
+  if (batch && _folderTree)
+    batch = ::DeferWindowPos(batch, _folderTree, nullptr, 0, top, treeWidth, height, treeFlags);
+  if (batch)
+    batch = ::DeferWindowPos(batch, _listView, nullptr, left, top, width - left, height, flags);
+  if (!batch || !::EndDeferWindowPos(batch))
+  {
+    if (_folderTree)
+      ::SetWindowPos(_folderTree, nullptr, 0, top, treeWidth, height, treeFlags);
+    ::SetWindowPos(_listView, nullptr, left, top, width - left, height, flags);
+  }
+  FitNameColumn();
+  const RECT area = { 0, top, width, top + height };
+  ::RedrawWindow(*this, &area, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME |
+      RDW_ALLCHILDREN | (_treeDragOffset >= 0 ? RDW_UPDATENOW : 0));
+}
+
 void CPanel::ChangeWindowSize(int xSize, int ySize)
 {
   if ((HWND)*this == 0)
@@ -744,7 +1044,7 @@ void CPanel::ChangeWindowSize(int xSize, int ySize)
   }
   */
 
-  _listView.Move(0, kHeaderSize, xSize, yListViewSize);
+  LayoutFolderPanes(xSize, kHeaderSize, yListViewSize);
   if (_statusBarWindow)
   {
       ::SetWindowPos(
@@ -843,6 +1143,22 @@ bool CPanel::OnNotify(UINT /* controlID */, LPNMHDR header, LRESULT &result)
   if (!_processNotify)
     return false;
 
+  if (header->hwndFrom == _folderTree)
+  {
+    if (header->code == TVN_ITEMEXPANDINGW)
+    {
+      const NMTREEVIEWW *change = (const NMTREEVIEWW *)header;
+      if (change->action == TVE_EXPAND)
+        LoadTreeChildren(change->itemNew.hItem);
+    }
+    else if (header->code == TVN_SELCHANGEDW)
+      PostMsg(kNavigateFolderTree);
+    else if (header->code == NM_SETFOCUS)
+      _panelCallback->PanelWasFocused();
+    else if (header->code == TVN_KEYDOWN && ((NMTVKEYDOWN *)header)->wVKey == VK_RETURN)
+      PostMsg(kSetFocusToListView);
+    return false;
+  }
   else if (header->hwndFrom == _listView)
     return OnNotifyList(header, result);
   else if (::GetParent(header->hwndFrom) == _listView)
@@ -1219,14 +1535,19 @@ void CPanel::GetFilePaths(const CRecordVector<UInt32> &indices, UStringVector &p
   }
 }
 
-void CPanel::ExtractArchives()
+void CPanel::ExtractArchives(bool selectedOnly)
 {
   if (_parentFolders.Size() > 0)
   {
     // **************** NanaZip Modification Start ****************
     // _panelCallback->OnCopy(false, false);
-    CopyFromArchive();
+    CopyFromArchive(selectedOnly);
     // **************** NanaZip Modification End ****************
+    return;
+  }
+  if (selectedOnly)
+  {
+    MessageBox_Error_LangID(3452);
     return;
   }
   CRecordVector<UInt32> indices;
@@ -1254,34 +1575,22 @@ void CPanel::ExtractArchives()
 }
 
 // **************** NanaZip Modification Start ****************
-void CPanel::CopyFromArchive()
+void CPanel::CopyFromArchive(bool selectedOnly)
 {
-    UString archivePath = this->_parentFolders[0].VirtualPath;
-    bool wantsExtractAll = true;
-
-    if (this->_parentFolders.Size() > 1)
+    if (selectedOnly)
     {
-        wantsExtractAll = false;
+        CRecordVector<UInt32> indices;
+        GetOperatedItemIndices(indices);
+        if (indices.IsEmpty())
+        {
+            MessageBox_Error_LangID(3452);
+            return;
+        }
+        if (_panelCallback->OnCopyOrExtract())
+            return;
     }
 
-    CRecordVector<UInt32> indices;
-    this->GetOperatedItemIndices(indices);
-    if (indices.Size() > 0)
-    {
-        wantsExtractAll = false;
-    }
-
-    UString path = this->GetFsPath();
-    if (::IsPathSepar(path.Back()))
-    {
-        path.DeleteBack();
-    }
-    if (path != archivePath)
-    {
-        wantsExtractAll = false;
-    }
-
-    if (wantsExtractAll || !this->_panelCallback->OnCopyOrExtract())
+    const UString archivePath = _parentFolders[0].VirtualPath;
     {
         UStringVector paths;
         paths.Add(archivePath);

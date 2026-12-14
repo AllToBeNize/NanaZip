@@ -777,22 +777,31 @@
     <value>正在创建文件头</value>
   </data>
   <data name="Resource3400" xml:space="preserve">
-    <value>提取</value>
+    <value>解压</value>
   </data>
   <data name="Resource3401" xml:space="preserve">
-    <value>提取到(&amp;X)：</value>
+    <value>目标文件夹</value>
   </data>
   <data name="Resource3402" xml:space="preserve">
-    <value>指定一个提取文件的位置。</value>
+    <value>选择解压目标文件夹</value>
+  </data>
+  <data name="Resource3403" xml:space="preserve">
+    <value>浏览…</value>
+  </data>
+  <data name="Resource3408" xml:space="preserve">
+    <value>智能解压</value>
+  </data>
+  <data name="Resource3409" xml:space="preserve">
+    <value>直接解压到目标目录</value>
   </data>
   <data name="Resource3410" xml:space="preserve">
-    <value>路径模式</value>
+    <value>目录结构</value>
   </data>
   <data name="Resource3411" xml:space="preserve">
-    <value>完整路径</value>
+    <value>保留原目录结构</value>
   </data>
   <data name="Resource3412" xml:space="preserve">
-    <value>无路径</value>
+    <value>所有文件放在同一层</value>
   </data>
   <data name="Resource3413" xml:space="preserve">
     <value>绝对路径</value>
@@ -801,7 +810,7 @@
     <value>相对路径</value>
   </data>
   <data name="Resource3420" xml:space="preserve">
-    <value>覆盖模式</value>
+    <value>遇到同名文件时</value>
   </data>
   <data name="Resource3421" xml:space="preserve">
     <value>在覆盖前询问</value>
@@ -819,7 +828,7 @@
     <value>重命名现有文件</value>
   </data>
   <data name="Resource3430" xml:space="preserve">
-    <value>排除重复的根文件夹</value>
+    <value>避免嵌套同名文件夹</value>
   </data>
   <data name="Resource3431" xml:space="preserve">
     <value>恢复文件安全设置</value>
@@ -830,11 +839,68 @@
   <data name="Resource3434" xml:space="preserve">
     <value>打开时解压（按住Shift键可跳过）</value>
   </data>
+  <data name="Resource3435" xml:space="preserve">
+    <value>新建子文件夹</value>
+  </data>
+  <data name="Resource3436" xml:space="preserve">
+    <value>解压方式</value>
+  </data>
+  <data name="Resource3438" xml:space="preserve">
+    <value>解压选中项目</value>
+  </data>
+  <data name="Resource3439" xml:space="preserve">
+    <value>解压选项</value>
+  </data>
   <data name="Resource3440" xml:space="preserve">
     <value>传播 Zone.Id 数据流：</value>
   </data>
   <data name="Resource3441" xml:space="preserve">
     <value>仅限有潜在风险的文件类型</value>
+  </data>
+  <data name="Resource3450" xml:space="preserve">
+    <value>全部解压</value>
+  </data>
+  <data name="Resource3451" xml:space="preserve">
+    <value>部分解压</value>
+  </data>
+  <data name="Resource3452" xml:space="preserve">
+    <value>请在压缩包内选择要解压的文件或文件夹。</value>
+  </data>
+  <data name="Resource3454" xml:space="preserve">
+    <value>记住密码</value>
+  </data>
+  <data name="Resource3456" xml:space="preserve">
+    <value>删除一条</value>
+  </data>
+  <data name="Resource3457" xml:space="preserve">
+    <value>清空密码历史</value>
+  </data>
+  <data name="Resource3458" xml:space="preserve">
+    <value>确定清空所有保存的解压密码吗？</value>
+  </data>
+  <data name="Resource3459" xml:space="preserve">
+    <value>无法读取或更新密码历史。</value>
+  </data>
+  <data name="Resource3460" xml:space="preserve">
+    <value>多个压缩包</value>
+  </data>
+  <data name="Resource3461" xml:space="preserve">
+    <value>路径预览</value>
+  </data>
+  <data name="Resource3462" xml:space="preserve">
+    <value>读取目录后确定子文件夹</value>
+  </data>
+  <data name="Resource3463" xml:space="preserve">
+    <value>按压缩包分别确定子文件夹</value>
+  </data>
+  <data name="Resource3464" xml:space="preserve">
+    <value>无已保存的密码</value>
+  </data>
+  <data name="Resource3465" xml:space="preserve">
+    <value>请填写文件夹名称</value>
+  </data>
+  <data name="Resource3466" xml:space="preserve">
+    <value>使用压缩包内的绝对路径</value>
   </data>
   <data name="Resource3500" xml:space="preserve">
     <value>确认文件替换</value>
@@ -1227,7 +1293,7 @@
     <value>添加</value>
   </data>
   <data name="Resource7201" xml:space="preserve">
-    <value>提取</value>
+    <value>解压</value>
   </data>
   <data name="Resource7202" xml:space="preserve">
     <value>测试</value>
@@ -1366,6 +1432,9 @@
     <value>集成</value>
   </data>
   <data name="Resource12201" xml:space="preserve">
-    <value>打开 Windows 设置应用将文件与 NanaZip 关联</value>
+    <value>文件关联与默认应用…</value>
+  </data>
+  <data name="Resource12202" xml:space="preserve">
+    <value>检查更新…</value>
   </data>
 </root>

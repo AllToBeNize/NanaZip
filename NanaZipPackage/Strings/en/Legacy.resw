@@ -785,6 +785,15 @@ Do you want to update it in the archive?</value>
   <data name="Resource3402" xml:space="preserve">
     <value>Specify a location for extracted files.</value>
   </data>
+  <data name="Resource3403" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="Resource3408" xml:space="preserve">
+    <value>Extract automatically</value>
+  </data>
+  <data name="Resource3409" xml:space="preserve">
+    <value>Extract directly here</value>
+  </data>
   <data name="Resource3410" xml:space="preserve">
     <value>Path mode:</value>
   </data>
@@ -830,11 +839,68 @@ Do you want to update it in the archive?</value>
   <data name="Resource3434" xml:space="preserve">
     <value>Extract on open (hold Shift to skip)</value>
   </data>
+  <data name="Resource3435" xml:space="preserve">
+    <value>Create a subfolder</value>
+  </data>
+  <data name="Resource3436" xml:space="preserve">
+    <value>Folder layout</value>
+  </data>
+  <data name="Resource3438" xml:space="preserve">
+    <value>Extract selected items</value>
+  </data>
+  <data name="Resource3439" xml:space="preserve">
+    <value>Extraction options</value>
+  </data>
   <data name="Resource3440" xml:space="preserve">
     <value>Propagate Zone.Id stream:</value>
   </data>
   <data name="Resource3441" xml:space="preserve">
     <value>For unsafe files</value>
+  </data>
+  <data name="Resource3450" xml:space="preserve">
+    <value>Extract all</value>
+  </data>
+  <data name="Resource3451" xml:space="preserve">
+    <value>Extract selected</value>
+  </data>
+  <data name="Resource3452" xml:space="preserve">
+    <value>Select files or folders in an archive first.</value>
+  </data>
+  <data name="Resource3454" xml:space="preserve">
+    <value>Remember</value>
+  </data>
+  <data name="Resource3456" xml:space="preserve">
+    <value>Delete entry</value>
+  </data>
+  <data name="Resource3457" xml:space="preserve">
+    <value>Clear password history</value>
+  </data>
+  <data name="Resource3458" xml:space="preserve">
+    <value>Clear all saved extraction passwords?</value>
+  </data>
+  <data name="Resource3459" xml:space="preserve">
+    <value>Could not read or update password history.</value>
+  </data>
+  <data name="Resource3460" xml:space="preserve">
+    <value>Multiple archives</value>
+  </data>
+  <data name="Resource3461" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Resource3462" xml:space="preserve">
+    <value>Folder determined after reading archive</value>
+  </data>
+  <data name="Resource3463" xml:space="preserve">
+    <value>One folder per archive</value>
+  </data>
+  <data name="Resource3464" xml:space="preserve">
+    <value>No saved passwords</value>
+  </data>
+  <data name="Resource3465" xml:space="preserve">
+    <value>Enter a folder name</value>
+  </data>
+  <data name="Resource3466" xml:space="preserve">
+    <value>Absolute paths from the archive</value>
   </data>
   <data name="Resource3500" xml:space="preserve">
     <value>Confirm File Replace</value>
@@ -1366,7 +1432,10 @@ Are you sure you want to split archive into such volumes?</value>
     <value>Integration</value>
   </data>
   <data name="Resource12201" xml:space="preserve">
-    <value>Open Windows Settings app to associate files with NanaZip</value>
+    <value>File associations and default apps…</value>
+  </data>
+  <data name="Resource12202" xml:space="preserve">
+    <value>Check for updates…</value>
   </data>
 
 </root>

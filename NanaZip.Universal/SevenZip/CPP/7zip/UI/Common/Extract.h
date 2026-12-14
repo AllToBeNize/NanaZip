@@ -62,6 +62,8 @@ struct CExtractOptionsBase
 
 struct CExtractOptions: public CExtractOptionsBase
 {
+  // Interactive smart extraction groups even a single loose file.
+  bool GroupLooseFiles = false;
   bool StdInMode;
   bool StdOutMode;
   bool YesToAll;
@@ -90,6 +92,10 @@ struct CExtractOptions: public CExtractOptionsBase
       TestMode(false)
       {}
 };
+
+class CArc;
+HRESULT GetSingleRootFolder(const CArc &arc, UString &folder, IOpenCallbackUI *probe);
+HRESULT ResolveSmartFolder(UString &path, const UString &folder, bool create);
 
 struct CDecompressStat
 {

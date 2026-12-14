@@ -700,6 +700,8 @@ void CApp::OnCopy(
     if (showExtractAll)
     {
         copyDialog.m_ShowExtractAll = true;
+        destPath = srcPanel.GetFsPath();
+        Reduce_Path_To_RealFileSystemPath(destPath);
     }
     // **************** NanaZip Modification End ****************
     copyDialog.Strings = copyFolders;

@@ -22,6 +22,7 @@
 
 // **************** NanaZip Modification Start ****************
 #include <K7User.h>
+#include <shellapi.h>
 // **************** NanaZip Modification End ****************
 
 using namespace NWindows;
@@ -30,6 +31,7 @@ using namespace NContextMenuFlags;
 static const UInt32 kLangIDs[] =
 {
   IDB_SYSTEM_ASSOCIATE,
+  IDB_SYSTEM_UPDATES,
   IDX_EXTRACT_ELIM_DUP,
   IDT_SYSTEM_ZONE,
   // **************** NanaZip Modification Start ****************
@@ -99,6 +101,20 @@ bool CMenuPage::OnInit()
   Clear_MenuChanged();
 
   LangSetDlgItems(*this, kLangIDs, ARRAY_SIZE(kLangIDs));
+
+  // **************** NanaZip Modification Start ****************
+  if (!NFile::NFind::DoesFileExist_Raw(NDLL::GetModuleDirPrefix() + FTEXT("NanaZip.Associations.exe")))
+  {
+    RECT rect, right;
+    const HWND associations = GetItem(IDB_SYSTEM_ASSOCIATE);
+    const HWND updates = GetItem(IDB_SYSTEM_UPDATES);
+    ::GetWindowRect(associations, &rect);
+    ::GetWindowRect(updates, &right);
+    ::ShowWindow(updates, SW_HIDE);
+    ::SetWindowPos(associations, nullptr, 0, 0, right.right - rect.left, rect.bottom - rect.top,
+        SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER);
+  }
+  // **************** NanaZip Modification End ****************
 
   CContextMenuInfo ci;
   ci.Load();
@@ -264,11 +280,21 @@ bool CMenuPage::OnButtonClicked(int buttonID, HWND buttonHWND)
 
     // case IDX_EXTRACT_WRITE_ZONE: _writeZone_Changed = true; break;
 
+    case IDB_SYSTEM_UPDATES:
     case IDB_SYSTEM_ASSOCIATE:
     {
-      // **************** NanaZip Modification Start ****************
-      ::K7UserModernLaunchDefaultAppsSettings();
-      // **************** NanaZip Modification End ****************
+      const FString settings = NDLL::GetModuleDirPrefix() + FTEXT("NanaZip.Associations.exe");
+      const bool updates = buttonID == IDB_SYSTEM_UPDATES;
+      if (!NFile::NFind::DoesFileExist_Raw(settings) ||
+          (INT_PTR)::ShellExecuteW(*this, L"open", fs2us(settings),
+              updates ? L"--updates" : nullptr, nullptr, SW_SHOWNORMAL) <= 32)
+      {
+        if (updates)
+          ::MessageBeep(MB_ICONWARNING);
+        else
+          ::K7UserModernLaunchDefaultAppsSettings();
+      }
+      return true;
     }
 
     default:

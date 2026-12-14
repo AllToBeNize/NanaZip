@@ -22,32 +22,38 @@
 
 using namespace NWindows;
 
-static bool GetColumnVisible(PROPID propID, bool isFsFolder)
+static bool GetColumnVisible(PROPID propID, bool isFsFolder, bool flatMode)
 {
-  if (isFsFolder)
-  {
-    switch (propID)
-    {
-      case kpidATime:
-      case kpidChangeTime:
-      case kpidAttrib:
-      case kpidPackSize:
-      case kpidINode:
-      case kpidLinks:
-      case kpidNtReparse:
-        return false;
-    }
-  }
-  return true;
+  return propID == kpidName || propID == kpidSize || propID == kpidMTime
+      || (propID == kpidPackSize && !isFsFolder)
+      || (propID == kpidPrefix && flatMode);
 }
 
-static int GetColumnWidth(PROPID propID, VARTYPE /* varType */)
+static int DefaultColumnWidth(PROPID propID, UINT dpi)
 {
+  int width = 100;
   switch (propID)
   {
-    case kpidName: return 160;
+    case kpidName: width = 280; break;
+    case kpidSize:
+    case kpidPackSize: width = 126; break;
+    case kpidMTime: width = 176; break;
   }
-  return 100;
+  return MulDiv(width, dpi, USER_DEFAULT_SCREEN_DPI);
+}
+
+void CPanel::FitNameColumn()
+{
+  if (_visibleColumns.IsEmpty() || _visibleColumns[0].ID != kpidName)
+    return;
+  RECT rect;
+  _listView.GetClientRect(&rect);
+  int width = RECT_SIZE_X(rect);
+  for (unsigned i = 1; i < _visibleColumns.Size(); ++i)
+    width -= ListView_GetColumnWidth((HWND)_listView, i);
+  width = MyMax(width, MulDiv(140, ::GetDpiForWindow(*this), USER_DEFAULT_SCREEN_DPI));
+  if (ListView_GetColumnWidth((HWND)_listView, 0) != width)
+    _listView.SetColumnWidth(0, width);
 }
 
 static int GetColumnAlign(PROPID propID, VARTYPE varType)
@@ -102,8 +108,9 @@ HRESULT CPanel::InitColumns()
   {
     // ReadListViewInfo();
     const UString oldType = _typeIDString;
-    _typeIDString = GetFolderTypeID();
-    // an empty _typeIDString is allowed.
+    // Keep the original detailed layout intact, including user column choices.
+    _typeIDString = _flatMode ? L"Compact.Flat." : L"Compact.";
+    _typeIDString += GetFolderTypeID();
 
     // we read registry only for new FolderTypeID
     if (!_needSaveInfo || _typeIDString != oldType)
@@ -126,6 +133,7 @@ HRESULT CPanel::InitColumns()
   _columns.Clear();
 
   bool isFsFolder = IsFSFolder() || IsAltStreamsFolder();
+  const UINT dpi = ::GetDpiForWindow(*this);
 
   {
     UInt32 numProps;
@@ -151,8 +159,8 @@ HRESULT CPanel::InitColumns()
       prop.ID = propID;
       prop.Name = GetNameOfProperty(propID, name);
       prop.Order = -1;
-      prop.IsVisible = GetColumnVisible(propID, isFsFolder);
-      prop.Width = GetColumnWidth(propID, varType);
+      prop.IsVisible = GetColumnVisible(propID, isFsFolder, _flatMode);
+      prop.Width = DefaultColumnWidth(propID, dpi);
       prop.IsRawProp = false;
       _columns.Add(prop);
     }
@@ -190,8 +198,8 @@ HRESULT CPanel::InitColumns()
       prop.ID = propID;
       prop.Name = GetNameOfProperty(propID, name);
       prop.Order = -1;
-      prop.IsVisible = GetColumnVisible(propID, isFsFolder);
-      prop.Width = GetColumnWidth(propID, VT_BSTR);
+      prop.IsVisible = false;
+      prop.Width = DefaultColumnWidth(propID, dpi);
       prop.IsRawProp = true;
       _columns.Add(prop);
     }
@@ -534,6 +542,7 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
   RINOK(_folder->LoadItems());
   // DWORD tickCount2 = GetTickCount();
   RINOK(InitColumns());
+  RefreshFolderTree();
 
   // OutputDebugString(TEXT("Start Dir\n"));
   UInt32 numItems;
@@ -810,6 +819,7 @@ HRESULT CPanel::RefreshListCtrl(const CSelectedState &state)
 
   Print_OnNotify("after  SetRedraw");
 
+  FitNameColumn();
   _listView.InvalidateRect(NULL, true);
 
   Print_OnNotify("after InvalidateRect");
@@ -1280,6 +1290,7 @@ void CPanel::ShowColumnsContextMenu(int x, int y)
         DeleteColumn(visibleIndex);
       }
     }
+    FitNameColumn();
   }
 }
 

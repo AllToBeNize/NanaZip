@@ -27,6 +27,7 @@ namespace winrt::NanaZip::Modern::implementation
 
         LPCWSTR GetPath();
 
+
         void ExtractAllButtonClick(
             IInspectable const& sender,
             RoutedEventArgs const& e);

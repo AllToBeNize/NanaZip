@@ -17,6 +17,7 @@
 #include "../FileManager/OverwriteDialogRes.h"
 
 #include "../Common/ArchiveExtractCallback.h"
+#include "../Common/OpenArchive.h"
 #include "../Common/PropIDUtils.h"
 
 #include "../Explorer/MyMessages.h"
@@ -37,6 +38,74 @@ using namespace NDir;
 static const wchar_t * const kIncorrectOutDir = L"Incorrect output directory path";
 
 #ifndef Z7_SFX
+
+// Probe the directory only. Never ask for a password or extract data here.
+// If reading the headers takes too long, keep the password controls available.
+class CPasswordProbe final: public IOpenCallbackUI
+{
+  const DWORD _start = ::GetTickCount();
+public:
+  HRESULT Open_CheckBreak() Z7_override
+    { return ::GetTickCount() - _start > 650 ? E_ABORT : S_OK; }
+  HRESULT Open_SetTotal(const UInt64 *, const UInt64 *) Z7_override { return Open_CheckBreak(); }
+  HRESULT Open_SetCompleted(const UInt64 *, const UInt64 *) Z7_override { return Open_CheckBreak(); }
+  HRESULT Open_Finished() Z7_override { return Open_CheckBreak(); }
+  #ifndef Z7_NO_CRYPTO
+  HRESULT Open_CryptoGetTextPassword(BSTR *password) Z7_override
+    { *password = nullptr; return E_ABORT; }
+  #endif
+};
+
+static bool InspectArchives(CExtractDialog &dialog, CCodecs *codecs, const CObjectVector<COpenType> &types,
+    const CIntVector &excluded, const UStringVector &paths, const CExtractOptions &options)
+{
+  if (options.StdInMode || paths.IsEmpty())
+    return false;
+  CPasswordProbe probe;
+  FOR_VECTOR (i, paths)
+  {
+    COpenOptions op;
+    op.codecs = codecs;
+    op.types = &types;
+    op.excludedFormats = &excluded;
+    op.props = &options.Properties;
+    op.filePath = paths[i];
+    CArchiveLink link;
+    if (link.Open_Strict(op, &probe) != S_OK || link.PasswordWasAsked || link.Arcs.IsEmpty())
+      return false;
+    if (paths.Size() == 1)
+    {
+      const CArc &arc = *link.GetArc();
+      dialog.ArchiveName = arc.DefaultName;
+      dialog.RootKnown = arc.Archive && !arc.ErrorInfo.ErrorFlags &&
+          GetSingleRootFolder(arc, dialog.RootFolder, &probe) == S_OK;
+    }
+    FOR_VECTOR (j, link.Arcs)
+    {
+      const CArc &arc = link.Arcs[j];
+      if (arc.ErrorInfo.ErrorFlags || arc.ErrorInfo.UnexpecedEnd || !arc.Archive)
+        return false;
+      // These handlers don't expose kpidEncrypted because the format has no password field.
+      const UString format(codecs->GetFormatNamePtr(arc.FormatIndex));
+      if (format == L"tar" || format == L"gzip" || format == L"bzip2" || format == L"xz" ||
+          format == L"zstd" || format == L"lzma" || format == L"Cpio" || format == L"Iso")
+        continue;
+      UInt32 count = 0;
+      if (arc.Archive->GetNumberOfItems(&count) != S_OK)
+        return false;
+      for (UInt32 k = 0; k < count; ++k)
+      {
+        if ((k & 255) == 0 && probe.Open_CheckBreak() != S_OK)
+          return false;
+        NCOM::CPropVariant encrypted;
+        if (arc.Archive->GetProperty(k, kpidEncrypted, &encrypted) != S_OK ||
+            encrypted.vt != VT_BOOL || encrypted.boolVal != VARIANT_FALSE)
+          return false;
+      }
+    }
+  }
+  return true;
+}
 
 static void AddValuePair(UString &s, UINT resourceID, UInt64 value, bool addColon = true)
 {
@@ -196,8 +265,14 @@ HRESULT ExtractGUI(
   extracter.FormatIndices = &formatIndices;
   extracter.ExcludedFormatIndices = &excludedFormatIndices;
 
+  #ifndef Z7_SFX
+  bool rememberPassword = false;
+  UString passwordArchive;
+  #endif
   if (!options.TestMode)
   {
+    // The Explorer smart-extraction command bypasses the destination dialog.
+    options.GroupLooseFiles = true;
     FString outputDir = options.OutputDir;
     #ifndef UNDER_CE
     if (outputDir.IsEmpty())
@@ -224,6 +299,7 @@ HRESULT ExtractGUI(
       dialog.ElimDup = options.ElimDup;
       // **************** NanaZip Modification Start ****************
       dialog.OpenFolder = options.OpenFolder;
+      dialog.SmartExtract = options.SmartExtract;
       // **************** NanaZip Modification End ****************
 
       if (archivePathsFull.Size() == 1)
@@ -232,6 +308,8 @@ HRESULT ExtractGUI(
       #ifndef Z7_SFX
       // dialog.AltStreams = options.NtOptions.AltStreams;
       dialog.NtSecurity = options.NtOptions.NtSecurity;
+      dialog.ShowPasswordRow = !InspectArchives(dialog, codecs, formatIndices,
+          excludedFormatIndices, archivePathsFull, options);
       if (extractCallback->PasswordIsDefined)
         dialog.Password = extractCallback->Password;
       #endif
@@ -246,6 +324,7 @@ HRESULT ExtractGUI(
       options.ElimDup = dialog.ElimDup;
       // **************** NanaZip Modification Start ****************
       options.OpenFolder = dialog.OpenFolder;
+      options.SmartExtract = dialog.SmartExtract;
       // **************** NanaZip Modification End ****************
       
       #ifndef Z7_SFX
@@ -253,6 +332,9 @@ HRESULT ExtractGUI(
       options.NtOptions.NtSecurity = dialog.NtSecurity;
       extractCallback->Password = dialog.Password;
       extractCallback->PasswordIsDefined = !dialog.Password.IsEmpty();
+      rememberPassword = dialog.RememberPassword;
+      passwordArchive = dialog.ArcPath;
+      dialog.Password.Wipe_and_Empty();
       #endif
     }
     if (!MyGetFullPathName(outputDir, options.OutputDir))
@@ -302,5 +384,10 @@ HRESULT ExtractGUI(
 
   RINOK(extracter.Create(title, hwndParent))
   messageWasDisplayed = extracter.ThreadFinishedOK && extracter.MessagesDisplayed;
+  #ifndef Z7_SFX
+  if (rememberPassword && extracter.Result == S_OK && extractCallback->IsOK() &&
+      !extractCallback->Password.IsEmpty())
+    CExtractDialog::SavePassword(hwndParent, passwordArchive, extractCallback->Password);
+  #endif
   return extracter.Result;
 }

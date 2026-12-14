@@ -1,0 +1,72 @@
+﻿<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NanaZip Preview · 软件更新" Width="414" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" ShowActivated="False" ShowInTaskbar="False"
+        Topmost="True" AllowsTransparency="True" Background="Transparent" Opacity="0"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13" Foreground="#192C41"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#193957"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="#CAD4DF"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Frame" CornerRadius="5" BorderThickness="1"
+                    Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="#0078D4"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="Frame" Property="Opacity" Value="0.7"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value="0.5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Link" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#486079"/>
+      <Setter Property="Padding" Value="3,2"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </Window.Resources>
+  <Border Margin="10" Background="#FCFDFE" BorderBrush="#C9D5E2" BorderThickness="1" CornerRadius="11">
+    <Border.Effect>
+      <DropShadowEffect ShadowDepth="2" BlurRadius="10" Color="#132C48" Opacity="0.2"/>
+    </Border.Effect>
+    <StackPanel>
+      <DockPanel Margin="16,14,12,0">
+        <Button x:Name="Close" DockPanel.Dock="Right" Style="{StaticResource Link}" FontFamily="Segoe MDL2 Assets"
+                Content="&#xE711;" AutomationProperties.Name="关闭通知" VerticalAlignment="Top" Padding="6,6"/>
+        <Image x:Name="Logo" Width="34" Height="34" Margin="0,0,12,0"/>
+        <StackPanel>
+          <TextBlock x:Name="TitleText" FontSize="16" FontWeight="SemiBold" Text="NanaZip 正在检查更新…"/>
+          <TextBlock x:Name="VersionText" Foreground="#52657A" Margin="0,3,0,0"/>
+        </StackPanel>
+      </DockPanel>
+      <TextBlock x:Name="Message" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40"
+                 Foreground="#354D64" LineHeight="20" Margin="18,10,18,0"/>
+      <ProgressBar x:Name="Progress" Visibility="Collapsed" Margin="18,10,18,0" Height="4" Foreground="#006FBA"/>
+      <DockPanel Margin="14,7,14,10" LastChildFill="False">
+        <Button x:Name="Page" Style="{StaticResource Link}" Content="查看发布说明" Foreground="#0067B8"/>
+        <Button x:Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource Link}"/>
+      </DockPanel>
+      <Border x:Name="Actions" BorderBrush="#E2E8EF" BorderThickness="0,1,0,0" Padding="14,11" Visibility="Collapsed">
+        <DockPanel LastChildFill="False">
+          <Button x:Name="Skip" Style="{StaticResource Link}" Content="跳过此版本" FontSize="13" Visibility="Collapsed"/>
+          <Button x:Name="Action" DockPanel.Dock="Right" Background="#006DBB" BorderBrush="#006DBB"
+                  Foreground="White" FontWeight="SemiBold" Margin="8,0,0,0" MinWidth="88" Visibility="Collapsed"/>
+          <Button x:Name="Later" DockPanel.Dock="Right" Content="关闭" MinWidth="78"/>
+        </DockPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+</Window>

@@ -27,6 +27,7 @@ enum
   kMenuCmdID_Toolbar_Add = kMenuCmdID_Toolbar_Start,
   kMenuCmdID_Toolbar_Extract,
   kMenuCmdID_Toolbar_Test,
+  kMenuCmdID_Toolbar_ExtractSelected,
   kMenuCmdID_Toolbar_End
 };
 

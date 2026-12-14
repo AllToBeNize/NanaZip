@@ -42,31 +42,7 @@ namespace winrt::NanaZip::Modern::implementation
             winrt::IInspectable const& sender,
             winrt::RoutedEventArgs const& e);
 
-        void CopyButtonClick(
-            winrt::IInspectable const& sender,
-            winrt::RoutedEventArgs const& e);
-
-        void MoveButtonClick(
-            winrt::IInspectable const& sender,
-            winrt::RoutedEventArgs const& e);
-
         void DeleteButtonClick(
-            winrt::IInspectable const& sender,
-            winrt::RoutedEventArgs const& e);
-
-        void InfoButtonClick(
-            winrt::IInspectable const& sender,
-            winrt::RoutedEventArgs const& e);
-
-        void OptionsButtonClick(
-            winrt::IInspectable const& sender,
-            winrt::RoutedEventArgs const& e);
-
-        void BenchmarkButtonClick(
-            winrt::IInspectable const& sender,
-            winrt::RoutedEventArgs const& e);
-
-        void AboutButtonClick(
             winrt::IInspectable const& sender,
             winrt::RoutedEventArgs const& e);
 
@@ -74,12 +50,10 @@ namespace winrt::NanaZip::Modern::implementation
             winrt::IInspectable const& sender,
             winrt::RoutedEventArgs const& e);
 
-        void SponsorButtonClick(
-            winrt::IInspectable const& sender,
-            winrt::RoutedEventArgs const& e);
-
     private:
 
+        void SponsorButtonClick();
+        winrt::hstring m_SponsorLabel;
         HWND m_WindowHandle;
         HMENU m_MoreMenu;
         winrt::DispatcherQueue m_DispatcherQueue = nullptr;

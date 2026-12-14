@@ -41,6 +41,8 @@
 // **************** NanaZip Modification Start ****************
 #include "../Common/ZipRegistry.h"
 #include "../Common/CompressCall.h"
+#include "../../../Windows/DLL.h"
+#include <shellapi.h>
 // **************** NanaZip Modification End ****************
 
 using namespace NWindows;
@@ -502,6 +504,40 @@ static bool CallExtractOnOpen() {
 }
 // **************** NanaZip Modification End ****************
 
+// **************** NanaZip Modification Start ****************
+static void CALLBACK CheckForRelease(HWND window, UINT, UINT_PTR, DWORD)
+{
+  if (!::IsWindowVisible(window))
+    return;
+  const wchar_t *key = L"Software\\NanaZipPreview.Local\\Updates";
+  DWORD disabled = 0;
+  DWORD size = sizeof(disabled);
+  if (::RegGetValueW(HKEY_CURRENT_USER, key, L"Disabled", RRF_RT_REG_DWORD,
+      nullptr, &disabled, &size) == ERROR_SUCCESS && disabled)
+    return;
+  ULONGLONG next = 0;
+  size = sizeof(next);
+  FILETIME now;
+  ::GetSystemTimeAsFileTime(&now);
+  const ULONGLONG time = ((ULONGLONG)now.dwHighDateTime << 32) | now.dwLowDateTime;
+  if (::RegGetValueW(HKEY_CURRENT_USER, key, L"NextCheck", RRF_RT_REG_QWORD,
+      nullptr, &next, &size) == ERROR_SUCCESS && next > time && next - time <= 864000000000ULL)
+    return;
+
+  const FString helper = NDLL::GetModuleDirPrefix() + FTEXT("NanaZip.Associations.exe");
+  if (NFile::NFind::DoesFileExist_Raw(helper))
+  {
+    SHELLEXECUTEINFOW launch = {};
+    launch.cbSize = sizeof(launch);
+    launch.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_ASYNCOK;
+    launch.lpFile = helper;
+    launch.lpParameters = L"--auto-update";
+    launch.nShow = SW_SHOWNORMAL;
+    ::ShellExecuteExW(&launch);
+  }
+}
+// **************** NanaZip Modification End ****************
+
 static int WINAPI WinMain2(int nCmdShow)
 {
   g_RAM_Size_Defined = NSystem::GetRamSize(g_RAM_Size);
@@ -668,6 +704,11 @@ static int WINAPI WinMain2(int nCmdShow)
   MSG msg;
   if (!InitInstance (nCmdShow))
     return FALSE;
+
+  // **************** NanaZip Modification Start ****************
+  CheckForRelease(g_HWND, 0, 0, 0);
+  ::SetTimer(g_HWND, 0x4E5A, 60 * 60 * 1000, CheckForRelease);
+  // **************** NanaZip Modification End ****************
 
   // we will load Global_Codecs at first use instead.
   /*
@@ -852,6 +893,7 @@ static void ExecuteCommand(UINT commandID)
   {
     case kMenuCmdID_Toolbar_Add: g_App.AddToArchive(); break;
     case kMenuCmdID_Toolbar_Extract: g_App.ExtractArchives(); break;
+    case kMenuCmdID_Toolbar_ExtractSelected: g_App.GetFocusedPanel().ExtractArchives(true); break;
     case kMenuCmdID_Toolbar_Test: g_App.TestArchives(); break;
   }
 }
